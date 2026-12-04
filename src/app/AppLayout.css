@@ -1,0 +1,51 @@
+.app-layout {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  height: 100vh;
+}
+
+.app-layout__sidebar {
+  border-right: 1px solid #e5e7eb;
+  overflow-y: auto;
+}
+
+.app-layout__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-layout__placeholder {
+  color: #8b95a3;
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+@media (max-width: 767px) {
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .app-layout--mobile .app-layout__sidebar,
+  .app-layout--mobile .app-layout__main {
+    display: none;
+  }
+
+  .app-layout--mobile.app-layout--chat-open .app-layout__sidebar {
+    display: none;
+  }
+
+  .app-layout--mobile.app-layout--chat-open .app-layout__main {
+    display: block;
+  }
+
+  .app-layout--mobile:not(.app-layout--chat-open) .app-layout__sidebar {
+    display: block;
+  }
+
+  .app-layout--mobile:not(.app-layout--chat-open) .app-layout__main {
+    display: none;
+  }
+}

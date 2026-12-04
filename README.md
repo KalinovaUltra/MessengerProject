@@ -1,0 +1,96 @@
+# TG Chat
+
+## Требования
+
+- Node.js и npm
+- PostgreSQL с доступными командами `psql` и `createdb`
+
+## Создать базу данных
+
+```sh
+createdb -U postgres tgchat
+```
+
+Задайте пароль PostgreSQL (`123` в `server/.env`) в переменной `PGPASSWORD`,
+затем примените схему и начальные данные из корня проекта:
+
+```sh
+npm run db:init
+```
+
+Например, в PowerShell:
+
+```powershell
+$env:PGPASSWORD = "123"
+npm run db:init
+```
+
+## Установить зависимости и запустить
+
+```sh
+npm install
+npm install --prefix server
+npm run dev
+```
+
+Команда запускает API на `http://localhost:3001` и Vite на
+`http://localhost:5173`. Vite проксирует запросы `/api` на API-сервер.
+Параметры подключения к PostgreSQL задаются в `server/.env`.
+
+## Собрать и проверить PWA
+
+```sh
+npm run build
+```
+
+Сборка создаёт manifest и service worker в `dist/`. Для проверки production
+сборки запустите backend (`npm run dev --prefix server`) и в другом терминале:
+
+```sh
+npm run preview
+```
+
+Откройте адрес Vite Preview в браузере. Chrome поддерживает установку на
+localhost или HTTPS; на iOS выберите «На экран Домой» в меню Safari.
+
+## Android-приложение
+
+Соберите web assets и синхронизируйте Capacitor:
+
+```sh
+npm run mobile:build
+npx cap open android
+```
+
+В Android Studio дождитесь синхронизации Gradle и выберите **Build > Build
+Bundle(s) / APK(s) > Build APK(s)**. Для запуска выберите Android-эмулятор в
+списке устройств и нажмите **Run**. Также можно запустить и установить через
+командную строку:
+
+```sh
+npx cap run android
+```
+
+Для телефона включите USB debugging, подключите устройство и подтвердите
+разрешение на отладку. Убедитесь, что backend запущен и доступен телефону.
+Эмулятор Android по умолчанию обращается к backend компьютера через
+`10.0.2.2:3001`. Для физического телефона задайте доступный ему адрес backend
+при сборке, например:
+
+```powershell
+$env:VITE_API_BASE_URL = "http://192.168.1.10:3001/api"
+npm run mobile:build
+```
+
+Замените IP на адрес компьютера в локальной сети. Cleartext HTTP включён в
+Android manifest только для тестирования; для production используйте HTTPS API
+и отключите `android:usesCleartextTraffic`.
+
+При подключении телефона по USB можно вместо IP включить port forwarding и
+собрать приложение с localhost:
+
+```powershell
+adb reverse tcp:3001 tcp:3001
+$env:VITE_API_BASE_URL = "http://localhost:3001/api"
+npm run mobile:build
+```

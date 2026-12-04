@@ -1,0 +1,5 @@
+{
+  "name": "TG Chat",
+  "packageId": "com.tgchat.app",
+  "webDir": "dist"
+}
