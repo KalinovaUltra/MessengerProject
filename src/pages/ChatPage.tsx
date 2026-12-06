@@ -18,32 +18,17 @@ function formatTime(value: string | null): string {
   })
 }
 
-function ChannelAvatar({
-  title,
-  src,
-}: {
-  title: string
-  src: string | null | undefined
-}) {
+function ChannelAvatar({ title, src }: { title: string; src: string | null | undefined }) {
   const [imageFailed, setImageFailed] = useState(false)
   const initial = Array.from(title.trim())[0]?.toLocaleUpperCase('ru-RU') || '?'
 
   if (src && !imageFailed) {
     return (
-      <img
-        className="chat-channel-avatar"
-        src={src}
-        alt=""
-        onError={() => setImageFailed(true)}
-      />
+      <img className="chat-channel-avatar" src={src} alt="" onError={() => setImageFailed(true)} />
     )
   }
 
-  return (
-    <span className="chat-channel-avatar chat-channel-avatar-fallback">
-      {initial}
-    </span>
-  )
+  return <span className="chat-channel-avatar chat-channel-avatar-fallback">{initial}</span>
 }
 
 function MessageSkeleton() {
@@ -71,8 +56,7 @@ function ChatPage() {
     () =>
       [...(messagesQuery.data ?? [])].sort((a, b) => {
         const timeDifference =
-          new Date(a.created_at ?? 0).getTime() -
-          new Date(b.created_at ?? 0).getTime()
+          new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime()
         return timeDifference || a.id - b.id
       }),
     [messagesQuery.data],
@@ -91,8 +75,7 @@ function ChatPage() {
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     const list = event.currentTarget
-    shouldStickToBottom.current =
-      list.scrollHeight - list.scrollTop - list.clientHeight < 120
+    shouldStickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 120
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -109,11 +92,7 @@ function ChatPage() {
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key === 'Enter' &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       event.currentTarget.form?.requestSubmit()
     }
@@ -124,11 +103,7 @@ function ChatPage() {
   return (
     <main className="chat-page">
       <header className="chat-header">
-        <Link
-          className="chat-back-button"
-          to="/channels"
-          aria-label="Назад к каналам"
-        >
+        <Link className="chat-back-button" to="/channels" aria-label="Назад к каналам">
           <ArrowLeft size={21} />
         </Link>
         <ChannelAvatar title={channel?.title ?? 'Канал'} src={channel?.avatar_url} />
@@ -164,10 +139,7 @@ function ChatPage() {
             ) : messagesQuery.isError && !messagesQuery.data ? (
               <div className="chat-state" role="alert">
                 <p>{messagesQuery.error.message}</p>
-                <button
-                  type="button"
-                  onClick={() => void messagesQuery.refetch()}
-                >
+                <button type="button" onClick={() => void messagesQuery.refetch()}>
                   Повторить
                 </button>
               </div>
@@ -222,14 +194,13 @@ function MessageBubble({ message }: { message: Message }) {
   const isOwnMessage = message.user_id === currentUserId
 
   return (
-    <div
-      className={`chat-message ${isOwnMessage ? 'chat-message-own' : 'chat-message-incoming'}`}
-    >
+    <div className={`chat-message ${isOwnMessage ? 'chat-message-own' : 'chat-message-incoming'}`}>
       <div className="message-bubble">
+        {!isOwnMessage && message.author_name && (
+          <span className="message-author">{message.author_name}</span>
+        )}
         <p>{message.text}</p>
-        <time dateTime={message.created_at ?? undefined}>
-          {formatTime(message.created_at)}
-        </time>
+        <time dateTime={message.created_at ?? undefined}>{formatTime(message.created_at)}</time>
       </div>
     </div>
   )

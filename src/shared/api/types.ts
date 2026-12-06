@@ -14,15 +14,18 @@ export interface Message {
   id: number
   channel_id: number | null
   user_id: number | null
+  author_name: string | null
   text: string
   created_at: string | null
 }
 
 export interface ChannelDetails extends Channel {
-  latest_message: (Message & {
-    username: string | null
-    display_name: string | null
-  }) | null
+  latest_message:
+    | (Message & {
+        username: string | null
+        display_name: string | null
+      })
+    | null
 }
 
 export interface User {
@@ -34,6 +37,4 @@ export interface User {
   created_at: string | null
 }
 
-export type UpdateMeData = Partial<
-  Pick<User, 'display_name' | 'bio' | 'avatar_url'>
->
+export type UpdateMeData = Partial<Pick<User, 'display_name' | 'bio' | 'avatar_url'>>

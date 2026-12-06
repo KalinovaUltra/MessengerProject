@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  getChannel,
-  getChannelMessages,
-  getChannels,
-  sendMessage,
-} from './channels'
+import { getChannel, getChannelMessages, getChannels, sendMessage } from './channels'
 import { getMe, updateMe } from './users'
 import type { Message, UpdateMeData } from './types'
 
@@ -48,8 +43,7 @@ export function useSendMessage() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ channelId, text }: SendMessageVariables) =>
-      sendMessage(channelId, text),
+    mutationFn: ({ channelId, text }: SendMessageVariables) => sendMessage(channelId, text),
     onMutate: async ({ channelId, text }) => {
       const queryKey = ['channels', channelId, 'messages'] as const
       await queryClient.cancelQueries({ queryKey })
@@ -59,6 +53,7 @@ export function useSendMessage() {
         id: optimisticId,
         channel_id: channelId,
         user_id: 1,
+        author_name: null,
         text,
         created_at: new Date().toISOString(),
       }
@@ -74,18 +69,14 @@ export function useSendMessage() {
       if (!context) return
       queryClient.setQueryData<Message[]>(
         context.queryKey,
-        (messages) =>
-          messages?.filter((message) => message.id !== context.optimisticId) ??
-          [],
+        (messages) => messages?.filter((message) => message.id !== context.optimisticId) ?? [],
       )
     },
     onSuccess: (message, _variables, context) => {
       if (!context) return
       queryClient.setQueryData<Message[]>(context.queryKey, (messages) =>
         messages
-          ? messages.map((item) =>
-              item.id === context.optimisticId ? message : item,
-            )
+          ? messages.map((item) => (item.id === context.optimisticId ? message : item))
           : [message],
       )
     },
@@ -115,7 +106,6 @@ export function useUpdateMe() {
 
   return useMutation({
     mutationFn: (data: UpdateMeData) => updateMe(data),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['users', 'me'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users', 'me'] }),
   })
 }

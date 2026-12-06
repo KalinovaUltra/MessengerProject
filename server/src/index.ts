@@ -74,6 +74,7 @@ app.get('/api/channels/:id', async (req, res) => {
           'id', messages.id,
           'channel_id', messages.channel_id,
           'user_id', messages.user_id,
+          'author_name', COALESCE(users.display_name, users.username),
           'username', users.username,
           'display_name', users.display_name,
           'text', messages.text,
@@ -105,7 +106,8 @@ app.get('/api/channels/:id/messages', async (req, res) => {
 
   const result = await pool.query(
     `SELECT messages.id, messages.channel_id, messages.user_id, messages.text,
-      messages.created_at, users.username, users.display_name
+      messages.created_at,
+      COALESCE(users.display_name, users.username) AS author_name
     FROM messages
     LEFT JOIN users ON users.id = messages.user_id
     WHERE messages.channel_id = $1
@@ -131,9 +133,15 @@ app.post('/api/channels/:id/messages', async (req, res) => {
   }
 
   const result = await pool.query(
-    `INSERT INTO messages (channel_id, user_id, text)
-    VALUES ($1, $2, $3)
-    RETURNING id, channel_id, user_id, text, created_at`,
+    `WITH created_message AS (
+      INSERT INTO messages (channel_id, user_id, text)
+      VALUES ($1, $2, $3)
+      RETURNING id, channel_id, user_id, text, created_at
+    )
+    SELECT created_message.*,
+      COALESCE(users.display_name, users.username) AS author_name
+    FROM created_message
+    LEFT JOIN users ON users.id = created_message.user_id`,
     [channelId, userId, text],
   )
   res.status(201).json(result.rows[0])
