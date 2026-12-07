@@ -3,12 +3,22 @@ INSERT INTO users (username, password, display_name, bio) VALUES
   ('bob', '123', 'Bob Chen', 'Here to share ideas and learn.'),
   ('charlie', '123', 'Charlie Rivera', 'A fan of music, games, and technology.');
 
-INSERT INTO channels (title, description) VALUES
-  ('General', 'A place for everyday conversation.'),
-  ('Technology', 'News and discussion about technology.'),
-  ('Gaming', 'Talk about games and gaming culture.'),
-  ('Music', 'Share music and discuss artists.'),
-  ('Random', 'Anything that does not fit elsewhere.');
+INSERT INTO channels (title, description, type) VALUES
+  ('General', 'A place for everyday conversation.', 'group'),
+  ('Technology', 'News and discussion about technology.', 'group'),
+  ('Gaming', 'Talk about games and gaming culture.', 'group'),
+  ('Music', 'Share music and discuss artists.', 'group'),
+  ('Random', 'Anything that does not fit elsewhere.', 'group');
+
+UPDATE channels
+SET owner_id = (SELECT id FROM users WHERE username = 'alice')
+WHERE owner_id IS NULL;
+
+INSERT INTO chat_members (channel_id, user_id)
+SELECT channels.id, users.id
+FROM channels
+CROSS JOIN users
+ON CONFLICT (channel_id, user_id) DO NOTHING;
 
 INSERT INTO messages (channel_id, user_id, text)
 SELECT channels.id, users.id, seed.message_text

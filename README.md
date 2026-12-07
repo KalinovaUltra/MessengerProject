@@ -51,6 +51,21 @@ createdb -U postgres tgchat
 npm run db:init
 ```
 
+Для существующей базы примените миграции в порядке их номеров. Например:
+
+```powershell
+$env:PGPASSWORD = "123"
+psql -U postgres -d tgchat -f server/migrations/001_add_user_password.sql
+psql -U postgres -d tgchat -f server/migrations/002_chat_members_and_types.sql
+psql -U postgres -d tgchat -f server/migrations/003_seed_chats_are_groups.sql
+psql -U postgres -d tgchat -f server/migrations/004_message_file_url.sql
+```
+
+Миграция добавит типы чатов и владельцев, создаст состав участников и
+подпишет всех существующих пользователей на уже существующие чаты.
+Файлы сообщений сохраняются в `server/uploads`; допустимый размер вложения —
+до 10 МБ.
+
 Например, в PowerShell:
 
 ```powershell
@@ -69,6 +84,10 @@ npm run dev
 Команда запускает API на `http://localhost:3001` и Vite на
 `http://localhost:5173`. Vite проксирует запросы `/api` на API-сервер.
 Параметры подключения к PostgreSQL задаются в `server/.env`.
+Для проверки в мобильном браузере откройте `http://<IP-компьютера>:5173`.
+Vite проксирует API и `/uploads`, а ссылки на файлы формируются с адресом,
+доступным телефону. При прямом подключении к API задайте
+`VITE_API_BASE_URL=http://<IP-компьютера>:3001/api`.
 
 ## Нагрузочный тест сообщений
 

@@ -16,7 +16,10 @@ export default function RealtimeSync() {
     const socketUrl = API_BASE_URL.startsWith('/')
       ? window.location.origin
       : new URL(API_BASE_URL).origin
-    const socket = io(socketUrl, { path: '/socket.io' })
+    const socket = io(socketUrl, {
+      path: '/socket.io',
+      auth: { userId },
+    })
 
     socket.on('newMessage', (message: Message) => {
       if (message.channel_id !== null) {

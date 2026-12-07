@@ -14,16 +14,29 @@ ALTER TABLE users
 CREATE TABLE channels (
   id SERIAL PRIMARY KEY,
   title VARCHAR(150) NOT NULL,
+  type VARCHAR(20) NOT NULL DEFAULT 'channel'
+    CHECK (type IN ('channel', 'group', 'private')),
+  owner_id INT REFERENCES users(id) ON DELETE SET NULL,
   description TEXT,
   avatar_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE chat_members (
+  id SERIAL PRIMARY KEY,
+  channel_id INT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT chat_members_channel_user_unique UNIQUE (channel_id, user_id)
+);
+
+CREATE INDEX idx_chat_members_user ON chat_members(user_id, channel_id);
 
 CREATE TABLE messages (
   id SERIAL PRIMARY KEY,
   channel_id INT REFERENCES channels(id) ON DELETE CASCADE,
   user_id INT REFERENCES users(id) ON DELETE SET NULL,
   text TEXT NOT NULL,
+  file_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
 

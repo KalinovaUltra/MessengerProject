@@ -37,7 +37,7 @@ function getArguments() {
   }
 }
 
-async function getOrCreateLoadTestChannel(): Promise<number> {
+async function getOrCreateLoadTestChannel(userId: number): Promise<number> {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -47,17 +47,26 @@ async function getOrCreateLoadTestChannel(): Promise<number> {
       'SELECT id FROM channels WHERE title = $1 ORDER BY id LIMIT 1',
       ['Load Test Channel'],
     )
-    if (existing.rows[0]) {
-      await client.query('COMMIT')
-      return existing.rows[0].id
-    }
+    const channelId = existing.rows[0]
+      ? existing.rows[0].id
+      : (
+          await client.query<{ id: number }>(
+            `INSERT INTO channels (title, type, owner_id)
+            VALUES ($1, 'group', $2)
+            RETURNING id`,
+            ['Load Test Channel', userId],
+          )
+        ).rows[0].id
 
-    const created = await client.query<{ id: number }>(
-      'INSERT INTO channels (title) VALUES ($1) RETURNING id',
-      ['Load Test Channel'],
+    await client.query("UPDATE channels SET type = 'group' WHERE id = $1", [channelId])
+    await client.query(
+      `INSERT INTO chat_members (channel_id, user_id)
+      VALUES ($1, $2)
+      ON CONFLICT (channel_id, user_id) DO NOTHING`,
+      [channelId, userId],
     )
     await client.query('COMMIT')
-    return created.rows[0].id
+    return channelId
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
@@ -74,7 +83,7 @@ async function main() {
       throw new Error(`User with ID ${userId} does not exist`)
     }
 
-    const channelId = await getOrCreateLoadTestChannel()
+    const channelId = await getOrCreateLoadTestChannel(userId)
     const batchSize = 50
     let succeeded = 0
     let failed = 0

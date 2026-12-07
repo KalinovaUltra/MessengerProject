@@ -42,6 +42,32 @@
   width: 36px;
 }
 
+.create-chat-trigger {
+  align-items: center;
+  background: #edf5ff;
+  border: 0;
+  border-radius: 9px;
+  color: #3175c8;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+}
+
+.create-chat-trigger:hover {
+  background: #dcecff;
+}
+
+.create-chat-trigger:focus-visible {
+  outline: 2px solid #2787f5;
+  outline-offset: 2px;
+}
+
 .profile-link {
   border-radius: 50%;
   display: inline-flex;
@@ -202,13 +228,25 @@
 }
 
 .channel-name {
+  align-items: center;
   color: #1b2c43;
+  display: flex;
   font-size: 16px;
   font-weight: 700;
+  gap: 6px;
   line-height: 1.35;
+  min-width: 0;
+}
+
+.channel-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.channel-type-icon {
+  color: #7d8da1;
+  flex: 0 0 auto;
 }
 
 .channel-description {
@@ -361,6 +399,22 @@
 
   .channels-header-actions {
     gap: 7px;
+  }
+
+  .create-chat-trigger {
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+    width: 36px;
+  }
+
+  .create-chat-trigger span {
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
   }
 
   .channels-header-actions .logout-button {

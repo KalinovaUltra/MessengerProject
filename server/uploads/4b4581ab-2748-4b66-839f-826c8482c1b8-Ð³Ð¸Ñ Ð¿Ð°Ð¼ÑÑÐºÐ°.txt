@@ -1,0 +1,51 @@
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\git todo list\todo-list"
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\rental-service"
+
+# Эта команда создаст новую ветку с именем lab1 и сразу переключится на нее
+git checkout -b lab1
+
+# Добавить все измененные файлы в область подготовки
+git add .
+
+# Создать коммит с описанием
+git commit -m "Добавлена первая лабораторная работа: базовая структура проекта"
+
+# Отправить ветку lab1 на GitHub и связать ее с удаленной веткой
+git push -u origin lab1
+
+
+Репозиторий
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\studdoc"
+git init
+git add .
+git commit -m "Initial commit: add student document system"
+git remote add origin https://github.com/KalinovaUltra/CourseProject.git
+git push -u origin master
+
+
+Запуск реакта
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\rental-service\client"
+npm run dev
+Перейдите по адресу http://localhost:5173/ и убедитесь, что проект запущен.
+!!!Теперь проект будет запускаться с помощью команды npm start
+Ctrl + C выйти
+
+
+Запуск реакта, папка server
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\rental-service\server"
+npm run dev
+
+
+cd "C:\Users\ludas\OneDrive\Документы\вижуал студио код\studdoc"
+git checkout -b part1
+git add .
+git commit -m "Добавлена "
+git push -u origin part1
+
+Установка библиотек
+npm install sequelize – ORM для взаимодействия с PostgreSQL
+npm install pg и npm install pg-hstore – драйверы для работы с PostgreSQL
+npm install cors – для настройки политики кросс-доменных запросов
+npm install dotenv – для работы с  переменными окружения
+npm install express - веб-фреймворк для создания маршрутов и серверной логики
+npm install -D nodemon  - пакет для разработки приложения nodemon. Он необходим для автоматического перезапуска сервера во время разработки.

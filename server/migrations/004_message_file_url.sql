@@ -1,0 +1,2 @@
+ALTER TABLE messages
+  ADD COLUMN IF NOT EXISTS file_url TEXT;

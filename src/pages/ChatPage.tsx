@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, UIEvent } from 'react'
-import { ArrowLeft, Send } from 'lucide-react'
+import { ArrowLeft, FileText, Paperclip, Send, X } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { API_BASE_URL } from '../shared/api/client'
 import { useChannel, useChannelMessages, useSendMessage } from '../shared/api/hooks'
 import type { Message } from '../shared/api/types'
 import LogoutButton from '../shared/auth/LogoutButton'
 import { useAuthStore } from '../shared/auth/authStore'
+import { getChatTypeLabel } from '../shared/lib/chatType'
 import './ChatPage.css'
 
 function formatTime(value: string | null): string {
@@ -50,6 +52,8 @@ function ChatPage() {
   const sendMessage = useSendMessage()
   const currentUserId = useAuthStore((state) => state.user?.id)
   const [draft, setDraft] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const messageListRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottom = useRef(true)
 
@@ -82,12 +86,15 @@ function ChatPage() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const text = draft.trim()
-    if (!text || sendMessage.isPending) return
+    if ((!text && !selectedFile) || sendMessage.isPending) return
 
     sendMessage.mutate(
-      { channelId, text },
+      { channelId, text, file: selectedFile ?? undefined },
       {
-        onSuccess: () => setDraft(''),
+        onSuccess: () => {
+          setDraft('')
+          setSelectedFile(null)
+        },
       },
     )
   }
@@ -107,15 +114,17 @@ function ChatPage() {
         <Link className="chat-back-button" to="/channels" aria-label="Назад к каналам">
           <ArrowLeft size={21} />
         </Link>
-        <ChannelAvatar title={channel?.title ?? 'Канал'} src={channel?.avatar_url} />
+        <ChannelAvatar title={channel?.title ?? 'Чат'} src={channel?.avatar_url} />
         <div className="chat-channel-info">
-          <h1>{channel?.title ?? (channelQuery.isPending ? 'Загрузка...' : 'Канал')}</h1>
+          <h1>{channel?.title ?? (channelQuery.isPending ? 'Загрузка...' : 'Чат')}</h1>
           <span>
             {channelQuery.isPending
               ? 'Подключение...'
               : channelQuery.isError
-                ? 'Не удалось загрузить канал'
-                : 'Канал'}
+                ? 'Не удалось загрузить чат'
+                : channel
+                  ? getChatTypeLabel(channel.type)
+                  : ''}
           </span>
         </div>
         <LogoutButton />
@@ -150,11 +159,7 @@ function ChatPage() {
             ) : (
               <>
                 {messages.map((message) => (
-                  <MessageBubble
-                    key={message.id}
-                    message={message}
-                    currentUserId={currentUserId}
-                  />
+                  <MessageBubble key={message.id} message={message} currentUserId={currentUserId} />
                 ))}
                 {messagesQuery.isError && (
                   <p className="message-refresh-warning" role="status">
@@ -171,7 +176,45 @@ function ChatPage() {
                 {sendMessage.error.message}
               </p>
             )}
+            {selectedFile && (
+              <div className="message-attachment-preview">
+                <Paperclip aria-hidden="true" size={16} />
+                <span title={selectedFile.name}>{selectedFile.name}</span>
+                <button
+                  aria-label="Убрать вложение"
+                  disabled={sendMessage.isPending}
+                  onClick={() => setSelectedFile(null)}
+                  type="button"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            )}
             <div className="message-composer-controls">
+              <input
+                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (file) {
+                    setSelectedFile(file)
+                    sendMessage.reset()
+                  }
+                  event.target.value = ''
+                }}
+                ref={fileInputRef}
+                type="file"
+              />
+              <button
+                aria-label="Прикрепить файл"
+                className="message-attachment-button"
+                disabled={sendMessage.isPending}
+                onClick={() => fileInputRef.current?.click()}
+                title="Прикрепить файл"
+                type="button"
+              >
+                <Paperclip size={19} />
+              </button>
               <textarea
                 aria-label="Текст сообщения"
                 onChange={(event) => setDraft(event.target.value)}
@@ -182,7 +225,8 @@ function ChatPage() {
               />
               <button
                 aria-label="Отправить сообщение"
-                disabled={!draft.trim() || sendMessage.isPending}
+                className="message-send-button"
+                disabled={(!draft.trim() && !selectedFile) || sendMessage.isPending}
                 type="submit"
               >
                 <span>Отправить</span>
@@ -204,6 +248,7 @@ function MessageBubble({
   currentUserId: number | undefined
 }) {
   const isOwnMessage = message.user_id === currentUserId
+  const fileUrl = message.file_url ? getPublicFileUrl(message.file_url) : null
 
   return (
     <div className={`chat-message ${isOwnMessage ? 'chat-message-own' : 'chat-message-incoming'}`}>
@@ -211,11 +256,42 @@ function MessageBubble({
         {!isOwnMessage && message.author_name && (
           <span className="message-author">{message.author_name}</span>
         )}
-        <p>{message.text}</p>
+        {message.text && <p>{message.text}</p>}
+        {fileUrl && isImageFile(fileUrl) && (
+          <a className="message-image-link" href={fileUrl} rel="noreferrer" target="_blank">
+            <img alt={getFileName(fileUrl)} className="message-image" src={fileUrl} />
+          </a>
+        )}
+        {fileUrl && !isImageFile(fileUrl) && (
+          <a className="message-file" download href={fileUrl} rel="noreferrer" target="_blank">
+            <FileText aria-hidden="true" size={19} />
+            <span>
+              <strong>Скачать файл</strong>
+              <small>{getFileName(fileUrl)}</small>
+            </span>
+          </a>
+        )}
         <time dateTime={message.created_at ?? undefined}>{formatTime(message.created_at)}</time>
       </div>
     </div>
   )
+}
+
+function getPublicFileUrl(fileUrl: string): string {
+  const apiOrigin = API_BASE_URL.startsWith('/')
+    ? window.location.origin
+    : new URL(API_BASE_URL).origin
+  const parsedUrl = new URL(fileUrl, apiOrigin)
+  return `${apiOrigin}${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+}
+
+function getFileName(fileUrl: string): string {
+  const fileName = decodeURIComponent(fileUrl.split(/[?#]/, 1)[0].split('/').pop() || 'Файл')
+  return fileName.replace(/^[0-9a-f-]{36}-/i, '')
+}
+
+function isImageFile(fileUrl: string): boolean {
+  return /\.(?:jpe?g|png|gif|webp)$/i.test(fileUrl.split(/[?#]/, 1)[0])
 }
 
 export default ChatPage

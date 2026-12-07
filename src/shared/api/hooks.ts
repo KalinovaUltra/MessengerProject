@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../auth/authStore'
-import { getChannel, getChannelMessages, getChannels, sendMessage } from './channels'
+import { createChat, getChannel, getChannelMessages, getChannels, sendMessage } from './channels'
+import type { CreateChatData } from './channels'
 import { login } from './auth'
-import { getMe, updateMe } from './users'
-import type { Message, UpdateMeData } from './types'
+import { getMe, getUsers, updateMe } from './users'
+import type { ChannelListItem, Message, UpdateMeData } from './types'
 
 interface SendMessageVariables {
   channelId: number
   text: string
+  file?: File
 }
 
 interface OptimisticMessageContext {
@@ -26,11 +28,32 @@ function requireCurrentUserId(): number {
   return userId
 }
 
-function addMessageToCache(
-  queryClient: QueryClient,
-  message: Message,
-) {
+function addMessageToCache(queryClient: QueryClient, message: Message) {
   if (message.channel_id === null) return
+  queryClient.setQueryData<ChannelListItem[]>(['channels'], (channels) => {
+    if (!channels) return channels
+    const channelIndex = channels.findIndex((channel) => channel.id === message.channel_id)
+    if (channelIndex < 0) return channels
+
+    const channel = channels[channelIndex]
+    const oldActivity = channel.latest_message_at ?? channel.created_at
+    const messageIsNewer =
+      message.created_at !== null &&
+      (!oldActivity || new Date(message.created_at).getTime() > new Date(oldActivity).getTime())
+    const updatedChannel = {
+      ...channel,
+      latest_message_at: messageIsNewer ? message.created_at : channel.latest_message_at,
+    }
+
+    return [updatedChannel, ...channels.filter((item) => item.id !== message.channel_id)].sort(
+      (a, b) => {
+        const aActivity = new Date(a.latest_message_at ?? a.created_at ?? 0).getTime()
+        const bActivity = new Date(b.latest_message_at ?? b.created_at ?? 0).getTime()
+        return bActivity - aActivity || b.id - a.id
+      },
+    )
+  })
+
   const queryKey = ['channels', message.channel_id, 'messages'] as const
 
   queryClient.setQueryData<Message[]>(queryKey, (messages) => {
@@ -38,10 +61,7 @@ function addMessageToCache(
     if (messages.some((item) => item.id === message.id)) return messages
 
     const optimisticIndex = messages.findIndex(
-      (item) =>
-        item.id < 0 &&
-        item.user_id === message.user_id &&
-        item.text === message.text,
+      (item) => item.id < 0 && item.user_id === message.user_id && item.text === message.text,
     )
     if (optimisticIndex >= 0) {
       return messages.map((item, index) => (index === optimisticIndex ? message : item))
@@ -72,6 +92,33 @@ export function useChannels() {
   })
 }
 
+export function useUsers() {
+  const userId = useAuthStore((state) => state.user?.id)
+  return useQuery({
+    queryKey: ['users', 'available', userId],
+    queryFn: getUsers,
+    enabled: userId !== undefined,
+  })
+}
+
+export function useCreateChat() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: CreateChatData) => createChat(data),
+    onSuccess: async (chat) => {
+      queryClient.setQueryData<ChannelListItem[]>(['channels'], (channels) =>
+        channels
+          ? [
+              { ...chat, latest_message_at: null },
+              ...channels.filter((channel) => channel.id !== chat.id),
+            ]
+          : channels,
+      )
+      await queryClient.invalidateQueries({ queryKey: ['channels'], exact: true })
+    },
+  })
+}
+
 export function useChannel(channelId: number) {
   return useQuery({
     queryKey: ['channels', channelId],
@@ -92,8 +139,8 @@ export function useSendMessage() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ channelId, text }: SendMessageVariables) =>
-      sendMessage(channelId, text, requireCurrentUserId()),
+    mutationFn: ({ channelId, text, file }: SendMessageVariables) =>
+      sendMessage(channelId, text, requireCurrentUserId(), file),
     onMutate: async ({ channelId, text }) => {
       const queryKey = ['channels', channelId, 'messages'] as const
       await queryClient.cancelQueries({ queryKey })
@@ -105,6 +152,7 @@ export function useSendMessage() {
         user_id: requireCurrentUserId(),
         author_name: null,
         text,
+        file_url: null,
         created_at: new Date().toISOString(),
       }
 
@@ -129,9 +177,7 @@ export function useSendMessage() {
         if (messages.some((item) => item.id === message.id)) {
           return messages.filter((item) => item.id !== context.optimisticId)
         }
-        return messages.map((item) =>
-          item.id === context.optimisticId ? message : item,
-        )
+        return messages.map((item) => (item.id === context.optimisticId ? message : item))
       })
     },
     onSettled: async (_message, _error, { channelId }) => {
