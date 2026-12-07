@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Send } from 'lucide-react'
 import { useChannels, useMe } from '../shared/api/hooks'
+import LogoutButton from '../shared/auth/LogoutButton'
 import type { ChannelListItem } from '../shared/api/types'
 import './ChannelsPage.css'
 
@@ -121,18 +122,21 @@ function ChannelsPage() {
           </span>
           <span>Telegram</span>
         </Link>
-        <Link
-          className="profile-link"
-          to="/profile"
-          aria-label="Открыть профиль"
-          title={profileName}
-        >
-          <Avatar
-            className="profile-avatar"
-            name={profileName}
-            src={user?.avatar_url}
-          />
-        </Link>
+        <div className="channels-header-actions">
+          <Link
+            className="profile-link"
+            to="/profile"
+            aria-label="Открыть профиль"
+            title={profileName}
+          >
+            <Avatar
+              className="profile-avatar"
+              name={profileName}
+              src={user?.avatar_url}
+            />
+          </Link>
+          <LogoutButton />
+        </div>
       </header>
 
       <section className="channels-content" aria-labelledby="channels-title">

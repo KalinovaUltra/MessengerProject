@@ -1,0 +1,31 @@
+.logout-button {
+  background: #edf5ff;
+  border: 0;
+  border-radius: 9px;
+  color: #3175c8;
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 8px 11px;
+}
+
+.logout-button:hover {
+  background: #dcecff;
+}
+
+.channels-header-actions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.chat-header .logout-button {
+  margin-left: auto;
+}
+
+.profile-header-actions {
+  justify-self: end;
+}

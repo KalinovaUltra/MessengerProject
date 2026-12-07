@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ArrowLeft, Camera, Check, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMe, useUpdateMe } from '../shared/api/hooks'
+import LogoutButton from '../shared/auth/LogoutButton'
 import type { User } from '../shared/api/types'
 import './ProfilePage.css'
 
@@ -17,7 +18,9 @@ function ProfilePage() {
           <span>Назад</span>
         </Link>
         <span className="profile-header-title">Профиль</span>
-        <span className="profile-header-spacer" aria-hidden="true" />
+        <div className="profile-header-actions">
+          <LogoutButton />
+        </div>
       </header>
 
       {meQuery.isPending ? (

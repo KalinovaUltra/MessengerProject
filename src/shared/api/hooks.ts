@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '../auth/authStore'
 import { getChannel, getChannelMessages, getChannels, sendMessage } from './channels'
+import { login } from './auth'
 import { getMe, updateMe } from './users'
 import type { Message, UpdateMeData } from './types'
 
@@ -14,6 +17,53 @@ interface OptimisticMessageContext {
 }
 
 let nextOptimisticMessageId = -1
+
+function requireCurrentUserId(): number {
+  const userId = useAuthStore.getState().user?.id
+  if (!userId) {
+    throw new Error('You must be logged in to send messages')
+  }
+  return userId
+}
+
+function addMessageToCache(
+  queryClient: QueryClient,
+  message: Message,
+) {
+  if (message.channel_id === null) return
+  const queryKey = ['channels', message.channel_id, 'messages'] as const
+
+  queryClient.setQueryData<Message[]>(queryKey, (messages) => {
+    if (!messages) return messages
+    if (messages.some((item) => item.id === message.id)) return messages
+
+    const optimisticIndex = messages.findIndex(
+      (item) =>
+        item.id < 0 &&
+        item.user_id === message.user_id &&
+        item.text === message.text,
+    )
+    if (optimisticIndex >= 0) {
+      return messages.map((item, index) => (index === optimisticIndex ? message : item))
+    }
+
+    return [...messages, message]
+  })
+}
+
+export function useLogin() {
+  const queryClient = useQueryClient()
+  const setUser = useAuthStore((state) => state.setUser)
+
+  return useMutation({
+    mutationFn: ({ username, password }: { username: string; password: string }) =>
+      login(username, password),
+    onSuccess: (user) => {
+      queryClient.clear()
+      setUser(user)
+    },
+  })
+}
 
 export function useChannels() {
   return useQuery({
@@ -35,7 +85,6 @@ export function useChannelMessages(channelId: number, enabled = true) {
     queryKey: ['channels', channelId, 'messages'],
     queryFn: () => getChannelMessages(channelId),
     enabled: enabled && Number.isSafeInteger(channelId) && channelId > 0,
-    refetchInterval: 3000,
   })
 }
 
@@ -43,7 +92,8 @@ export function useSendMessage() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ channelId, text }: SendMessageVariables) => sendMessage(channelId, text),
+    mutationFn: ({ channelId, text }: SendMessageVariables) =>
+      sendMessage(channelId, text, requireCurrentUserId()),
     onMutate: async ({ channelId, text }) => {
       const queryKey = ['channels', channelId, 'messages'] as const
       await queryClient.cancelQueries({ queryKey })
@@ -52,7 +102,7 @@ export function useSendMessage() {
       const optimisticMessage: Message = {
         id: optimisticId,
         channel_id: channelId,
-        user_id: 1,
+        user_id: requireCurrentUserId(),
         author_name: null,
         text,
         created_at: new Date().toISOString(),
@@ -74,11 +124,15 @@ export function useSendMessage() {
     },
     onSuccess: (message, _variables, context) => {
       if (!context) return
-      queryClient.setQueryData<Message[]>(context.queryKey, (messages) =>
-        messages
-          ? messages.map((item) => (item.id === context.optimisticId ? message : item))
-          : [message],
-      )
+      queryClient.setQueryData<Message[]>(context.queryKey, (messages) => {
+        if (!messages) return [message]
+        if (messages.some((item) => item.id === message.id)) {
+          return messages.filter((item) => item.id !== context.optimisticId)
+        }
+        return messages.map((item) =>
+          item.id === context.optimisticId ? message : item,
+        )
+      })
     },
     onSettled: async (_message, _error, { channelId }) => {
       await Promise.all([
@@ -95,9 +149,11 @@ export function useSendMessage() {
 }
 
 export function useMe() {
+  const userId = useAuthStore((state) => state.user?.id)
   return useQuery({
-    queryKey: ['users', 'me'],
+    queryKey: ['users', 'me', userId],
     queryFn: getMe,
+    enabled: userId !== undefined,
   })
 }
 
@@ -109,3 +165,5 @@ export function useUpdateMe() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users', 'me'] }),
   })
 }
+
+export { addMessageToCache }

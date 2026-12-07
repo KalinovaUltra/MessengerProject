@@ -1,15 +1,21 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
+import { createServer } from 'node:http'
+import { Server } from 'socket.io'
 import { pool } from './db.js'
 import { z } from 'zod'
 
 const app = express()
 const port = Number(process.env.PORT ?? 3001)
-const currentUserId = 1
+const httpServer = createServer(app)
+const allowedOrigins = ['http://localhost:5173', 'https://localhost']
+const io = new Server(httpServer, {
+  cors: { origin: allowedOrigins },
+})
 
 class ApiError extends Error {
   constructor(
-    readonly statusCode: 400 | 404,
+    readonly statusCode: 400 | 401 | 404,
     message: string,
   ) {
     super(message)
@@ -26,6 +32,13 @@ const createMessageSchema = z
   .object({
     text: z.string().trim().min(1, 'Message text is required'),
     userId: z.number().int().positive().safe(),
+  })
+  .strict()
+
+const loginSchema = z
+  .object({
+    username: z.string().trim().min(1),
+    password: z.string().min(1),
   })
   .strict()
 
@@ -48,8 +61,31 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data
 }
 
-app.use(cors({ origin: ['http://localhost:5173', 'https://localhost'] }))
+function getCurrentUserId(req: express.Request): number {
+  const result = idSchema.safeParse(req.header('x-user-id'))
+  if (!result.success) {
+    throw new ApiError(401, 'Login required')
+  }
+  return result.data
+}
+
+app.use(cors({ origin: allowedOrigins }))
 app.use(express.json())
+
+app.post('/api/auth/login', async (req, res) => {
+  const { username, password } = parse(loginSchema, req.body)
+  const result = await pool.query(
+    `SELECT id, username, display_name, avatar_url, bio, created_at
+    FROM users
+    WHERE username = $1 AND password = $2`,
+    [username.toLowerCase(), password],
+  )
+
+  if (result.rows.length === 0) {
+    throw new ApiError(401, 'Неверное имя пользователя или пароль')
+  }
+  res.json(result.rows[0])
+})
 
 app.get('/api/channels', async (_req, res) => {
   const result = await pool.query(
@@ -121,6 +157,10 @@ app.get('/api/channels/:id/messages', async (req, res) => {
 app.post('/api/channels/:id/messages', async (req, res) => {
   const channelId = parse(idSchema, req.params.id)
   const { text, userId } = parse(createMessageSchema, req.body)
+  const currentUserId = getCurrentUserId(req)
+  if (userId !== currentUserId) {
+    throw new ApiError(401, 'User does not match the active session')
+  }
 
   const channel = await pool.query('SELECT id FROM channels WHERE id = $1', [channelId])
   if (channel.rows.length === 0) {
@@ -144,10 +184,13 @@ app.post('/api/channels/:id/messages', async (req, res) => {
     LEFT JOIN users ON users.id = created_message.user_id`,
     [channelId, userId, text],
   )
-  res.status(201).json(result.rows[0])
+  const savedMessage = result.rows[0]
+  io.emit('newMessage', savedMessage)
+  res.status(201).json(savedMessage)
 })
 
-app.get('/api/users/me', async (_req, res) => {
+app.get('/api/users/me', async (req, res) => {
+  const currentUserId = getCurrentUserId(req)
   const result = await pool.query(
     `SELECT id, username, display_name, avatar_url, bio, created_at
     FROM users
@@ -161,6 +204,7 @@ app.get('/api/users/me', async (_req, res) => {
 })
 
 app.patch('/api/users/me', async (req, res) => {
+  const currentUserId = getCurrentUserId(req)
   const profile = parse(updateProfileSchema, req.body)
   const assignments: string[] = []
   const values: (string | number | null)[] = []
@@ -222,6 +266,6 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 
 app.use(errorHandler)
 
-app.listen(port, () => {
+httpServer.listen(port, () => {
   console.log(`Server listening on port ${port}`)
 })

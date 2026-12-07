@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { useAuthStore } from '../auth/authStore'
 
 export const API_BASE_URL = import.meta.env.DEV
   ? '/api'
@@ -30,6 +31,10 @@ function getErrorMessage(data: unknown): string | undefined {
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
   headers.set('Accept', 'application/json')
+  const userId = useAuthStore.getState().user?.id
+  if (userId) {
+    headers.set('X-User-Id', String(userId))
+  }
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }

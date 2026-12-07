@@ -1,11 +1,15 @@
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
   username VARCHAR(50) UNIQUE NOT NULL,
+  password VARCHAR(100) NOT NULL DEFAULT '123',
   display_name VARCHAR(100) NOT NULL,
   avatar_url TEXT,
   bio TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS password VARCHAR(100) NOT NULL DEFAULT '123';
 
 CREATE TABLE channels (
   id SERIAL PRIMARY KEY,

@@ -4,9 +4,9 @@ import { ArrowLeft, Send } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useChannel, useChannelMessages, useSendMessage } from '../shared/api/hooks'
 import type { Message } from '../shared/api/types'
+import LogoutButton from '../shared/auth/LogoutButton'
+import { useAuthStore } from '../shared/auth/authStore'
 import './ChatPage.css'
-
-const currentUserId = 1
 
 function formatTime(value: string | null): string {
   if (!value) return ''
@@ -48,6 +48,7 @@ function ChatPage() {
   const channelQuery = useChannel(channelId)
   const messagesQuery = useChannelMessages(channelId, channelQuery.isSuccess)
   const sendMessage = useSendMessage()
+  const currentUserId = useAuthStore((state) => state.user?.id)
   const [draft, setDraft] = useState('')
   const messageListRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottom = useRef(true)
@@ -117,6 +118,7 @@ function ChatPage() {
                 : 'Канал'}
           </span>
         </div>
+        <LogoutButton />
       </header>
 
       {channelQuery.isError ? (
@@ -148,7 +150,11 @@ function ChatPage() {
             ) : (
               <>
                 {messages.map((message) => (
-                  <MessageBubble key={message.id} message={message} />
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    currentUserId={currentUserId}
+                  />
                 ))}
                 {messagesQuery.isError && (
                   <p className="message-refresh-warning" role="status">
@@ -190,7 +196,13 @@ function ChatPage() {
   )
 }
 
-function MessageBubble({ message }: { message: Message }) {
+function MessageBubble({
+  message,
+  currentUserId,
+}: {
+  message: Message
+  currentUserId: number | undefined
+}) {
   const isOwnMessage = message.user_id === currentUserId
 
   return (

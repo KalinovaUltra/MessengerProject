@@ -1,7 +1,7 @@
-INSERT INTO users (username, display_name, bio) VALUES
-  ('alice', 'Alice Morgan', 'Enjoys thoughtful conversations.'),
-  ('bob', 'Bob Chen', 'Here to share ideas and learn.'),
-  ('charlie', 'Charlie Rivera', 'A fan of music, games, and technology.');
+INSERT INTO users (username, password, display_name, bio) VALUES
+  ('alice', '123', 'Alice Morgan', 'Enjoys thoughtful conversations.'),
+  ('bob', '123', 'Bob Chen', 'Here to share ideas and learn.'),
+  ('charlie', '123', 'Charlie Rivera', 'A fan of music, games, and technology.');
 
 INSERT INTO channels (title, description) VALUES
   ('General', 'A place for everyday conversation.'),
